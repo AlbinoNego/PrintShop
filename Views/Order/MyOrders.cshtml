@@ -29,7 +29,7 @@
     }
     else
     {
-        <table class="queue-table">
+        <table class="queue-table queue-table--cards">
             <thead>
                 <tr>
                     <th>Pedido</th>
@@ -46,17 +46,17 @@
                 @foreach (var order in Model)
                 {
                     <tr class="queue-row @order.Status.ToString().ToLower()">
-                        <td>
+                        <td data-label="Pedido">
                             <strong>#@order.Id</strong>
                             <small>@order.CreatedAt.ToString("dd/MM HH:mm")</small>
                         </td>
-                        <td>
+                        <td data-label="Arquivos">
                             @foreach (var f in order.Files)
                             {
                                 <div class="file-tag">@f.OriginalName</div>
                             }
                         </td>
-                        <td>
+                        <td data-label="Opções">
                             <div class="option-tags">
                                 <span class="tag">@(order.Color == PrintShop.Models.PrintColor.Color ? "Colorido" : "P&B")</span>
                                 <span class="tag">@order.Files.Sum(file => file.PageCount * Math.Max(1, file.Copies)) pág. impr.</span>
@@ -66,24 +66,24 @@
                                 @if (order.Sides == PrintShop.Models.PrintSides.BothSides) { <span class="tag">F/V</span> }
                             </div>
                         </td>
-                        <td>
+                        <td data-label="Pagamento">
                             <div>@(order.PaymentMethod == PrintShop.Models.PaymentMethod.Pix ? "PIX" : "Na loja")</div>
                             <small>@(order.PaymentConfirmed ? "Confirmado" : "Pendente")</small>
                         </td>
-                        <td>
+                        <td data-label="Recebimento">
                             <div>@(order.FulfillmentMethod == PrintShop.Models.FulfillmentMethod.Delivery ? "Entrega" : "Retirada")</div>
                             @if (order.FulfillmentMethod == PrintShop.Models.FulfillmentMethod.Delivery)
                             {
                                 <small>@order.DeliveryNeighborhood</small>
                             }
                         </td>
-                        <td><strong>R$ @order.TotalPrice.ToString("F2")</strong></td>
-                        <td>
+                        <td data-label="Valor"><strong>R$ @order.TotalPrice.ToString("F2")</strong></td>
+                        <td data-label="Status">
                             <span class="status-pill @order.Status.ToString().ToLower()">
                                 @GetStatusLabel(order.Status)
                             </span>
                         </td>
-                        <td>
+                        <td data-label="Acompanhar">
                             <a href="/Order/Success/@order.Id" class="btn-action btn-link-action">Ver</a>
                         </td>
                     </tr>

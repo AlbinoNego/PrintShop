@@ -18,6 +18,7 @@ App_Data/*.db-shm
 App_Data/*.db-wal
 App_Data/uploads/
 App_Data/keys/
+App_Data/backups/
 *.db
 *.db-shm
 *.db-wal
@@ -46,3 +47,7 @@ logs/
 # OS files
 Thumbs.db
 Desktop.ini
+
+# Scripts locais para iniciar app + tunel
+iniciar-printshop.ps1
+iniciar-printshop.bat

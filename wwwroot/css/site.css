@@ -917,3 +917,50 @@ footer { padding: 1.5rem 2.5rem; border-top: 1px solid var(--line); text-align: 
         justify-content: flex-start;
     }
 }
+
+/* ── Tabelas no celular ── */
+@media (max-width: 768px) {
+    /* Tabelas do painel admin: rolagem horizontal em vez de espremer as colunas */
+    .queue-table-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .queue-table { table-layout: auto; min-width: 760px; }
+    .queue-table th { white-space: nowrap; padding: .7rem .6rem; letter-spacing: .04em; }
+    .queue-table th:nth-child(n),
+    .queue-table td:nth-child(n) { width: auto; }
+    .queue-table td { overflow-wrap: break-word; word-break: normal; min-width: 5.5rem; }
+
+    /* Meus Pedidos: cada pedido vira um cartão, com texto na horizontal */
+    .queue-table-wrapper:has(.queue-table--cards) { overflow: visible; background: none; border: 0; }
+    .queue-table--cards { min-width: 0; display: block; }
+    .queue-table--cards thead { display: none; }
+    .queue-table--cards tbody { display: block; }
+    .queue-table--cards tr {
+        display: block;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: .5rem 1rem;
+        margin-bottom: 1rem;
+    }
+    .queue-table--cards td {
+        display: grid;
+        grid-template-columns: 7.5rem minmax(0, 1fr);
+        gap: .75rem;
+        width: auto;
+        min-width: 0;
+        padding: .6rem 0;
+        border-bottom: 1px solid var(--bg);
+        overflow-wrap: break-word;
+        word-break: normal;
+    }
+    .queue-table--cards td:last-child { border-bottom: 0; }
+    .queue-table--cards td::before {
+        content: attr(data-label);
+        font-size: .72rem;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        color: var(--muted);
+        font-weight: 600;
+        padding-top: .15rem;
+    }
+    .queue-table--cards .status-pill { white-space: normal; }
+}
