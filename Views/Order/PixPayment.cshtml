@@ -79,7 +79,8 @@ const orderId = '@Model.Id';
 const interval = setInterval(async () => {
     const res = await fetch(`/Order/Status/${orderId}`);
     const data = await res.json();
-    if (data.status === 'PaymentConfirmed' || data.status === 'Printing' || data.status === 'Ready') {
+    if (data.status === 'PaymentConfirmed' || data.status === 'Printing' || data.status === 'Ready' ||
+        data.status === 'PrintFailed' || data.status === 'Delivered') {
         clearInterval(interval);
         document.getElementById('pixStatus').innerHTML = `
             <div class="status-dot confirmed"></div>

@@ -3,34 +3,60 @@
     ViewData["Title"] = "Pedido Confirmado";
     Layout = "~/Views/Shared/_Layout.cshtml";
     var isDelivery = Model.FulfillmentMethod == PrintShop.Models.FulfillmentMethod.Delivery;
-    var readyText = isDelivery ? "Seu pedido está pronto para entrega!" : "Seu pedido está pronto para retirada!";
+    var status = Model.Status;
+    var cancelled = status == PrintShop.Models.OrderStatus.Cancelled;
+    var failed = status == PrintShop.Models.OrderStatus.PrintFailed;
+    var delivered = status == PrintShop.Models.OrderStatus.Delivered;
+    var ready = status == PrintShop.Models.OrderStatus.Ready || delivered;
+    var printed = ready;
+    var paid = Model.PaymentConfirmed && !cancelled;
+    var printing = status == PrintShop.Models.OrderStatus.Printing;
+    var finished = cancelled || delivered;
+    var title = cancelled ? "Pedido cancelado"
+        : delivered ? "Pedido entregue"
+        : ready ? "Pedido pronto!"
+        : paid ? "Pedido em andamento"
+        : "Pedido recebido!";
 }
 
 <div class="success-page">
-    <div class="success-icon">✓</div>
-    <h1>Pedido recebido!</h1>
-    <p class="success-subtitle">Seu pedido <strong>#@Model.Id</strong> foi recebido e aguarda confirmação da papelaria.</p>
+    <div class="success-icon">@(cancelled ? "✕" : "✓")</div>
+    <h1>@title</h1>
+    <p class="success-subtitle">Pedido <strong>#@Model.Id</strong>. Esta página se atualiza sozinha.</p>
 
     <div class="status-tracker">
-        <div class="status-step @(Model.Status >= PrintShop.Models.OrderStatus.PaymentConfirmed ? "done" : "") active">
+        <div class="status-step done">
+            <div class="step-circle">🧾</div>
+            <span>Recebido</span>
+        </div>
+        <div class="step-line"></div>
+        <div class="status-step @(paid ? "done" : "active")">
             <div class="step-circle">💳</div>
             <span>Pagamento</span>
         </div>
         <div class="step-line"></div>
-        <div class="status-step @(Model.Status == PrintShop.Models.OrderStatus.Printing || Model.Status == PrintShop.Models.OrderStatus.Ready ? "done" : "")" id="printStep">
+        <div class="status-step @(printed ? "done" : printing || failed ? "active" : "")">
             <div class="step-circle">🖨️</div>
-            <span>Imprimindo</span>
+            <span>Impressão</span>
         </div>
         <div class="step-line"></div>
-        <div class="status-step @(Model.Status == PrintShop.Models.OrderStatus.Ready ? "done" : "")" id="readyStep">
+        <div class="status-step @(ready ? "done" : "")">
             <div class="step-circle">✅</div>
             <span>Pronto</span>
         </div>
+        <div class="step-line"></div>
+        <div class="status-step @(delivered ? "done" : "")">
+            <div class="step-circle">📦</div>
+            <span>Entregue</span>
+        </div>
     </div>
 
-    <div class="status-message" id="statusMsg">
-        <div class="spinner"></div>
-        <span id="statusText">@GetStatusLabel(Model.Status)</span>
+    <div class="status-message">
+        @if (paid && !ready && !failed)
+        {
+            <div class="spinner"></div>
+        }
+        <span class="@(status == PrintShop.Models.OrderStatus.Ready ? "ready-badge" : "")">@GetStatusLabel(status)</span>
     </div>
 
     <div class="success-info">
@@ -76,30 +102,22 @@
 </div>
 
 @section Scripts {
+@if (!finished)
+{
 <script>
+// Recarrega quando o status muda, para a pagina inteira refletir a etapa atual.
 const orderId = '@Model.Id';
-const interval = setInterval(async () => {
-    const res = await fetch(`/Order/Status/${orderId}`);
-    const data = await res.json();
-    document.getElementById('statusText').textContent = data.statusLabel;
-
-    if (data.status === 'Printing') {
-        document.getElementById('printStep').classList.add('done', 'active');
-    }
-    if (data.status === 'Ready') {
-        document.getElementById('printStep').classList.add('done');
-        document.getElementById('readyStep').classList.add('done', 'active');
-        document.getElementById('statusMsg').innerHTML =
-            `<div class="ready-badge">@readyText</div>`;
-        clearInterval(interval);
-    }
-    if (data.status === 'Cancelled') {
-        document.getElementById('statusMsg').innerHTML =
-            `<div class="ready-badge">Pedido cancelado.</div>`;
-        clearInterval(interval);
-    }
-}, 4000);
+const currentStatus = '@Model.Status';
+setInterval(async () => {
+    try {
+        const res = await fetch(`/Order/Status/${orderId}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.status !== currentStatus) location.reload();
+    } catch { /* sem conexão: tenta de novo no próximo ciclo */ }
+}, 5000);
 </script>
+}
 }
 
 @functions {

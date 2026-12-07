@@ -10,6 +10,8 @@
     <p>Cadastre as impressoras, acompanhe a fila e reenvie arquivos que apresentarem falha.</p>
 </div>
 
+<partial name="_AutoRefresh" />
+
 <section class="print-summary" aria-label="Resumo da fila">
     <div><strong>@Model.Summary.Pending</strong><span>Na fila</span></div>
     <div><strong>@Model.Summary.Processing</strong><span>Imprimindo</span></div>

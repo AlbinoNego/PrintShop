@@ -93,6 +93,19 @@
     }
 </div>
 
+@section Scripts {
+@if (Model.Any(order => order.Status != PrintShop.Models.OrderStatus.Delivered && order.Status != PrintShop.Models.OrderStatus.Cancelled))
+{
+<script>
+// Atualiza a lista enquanto houver pedido em andamento, sem interromper quem esta digitando um codigo.
+setInterval(() => {
+    const input = document.getElementById('id');
+    if (document.activeElement !== input && !input.value) location.reload();
+}, 20000);
+</script>
+}
+}
+
 @functions {
     string GetStatusLabel(PrintShop.Models.OrderStatus status) => status switch {
         PrintShop.Models.OrderStatus.Draft => "Em revisão",

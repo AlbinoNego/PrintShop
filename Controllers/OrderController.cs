@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Net.Http.Headers;
 using Newtonsoft.Json;
@@ -20,12 +21,18 @@ public class OrderController : Controller
 
     private static readonly string[] AllowedExtensions =
         { ".pdf", ".docx", ".doc", ".pptx", ".ppt", ".jpg", ".jpeg", ".png" };
-    private const string CustomerOrderIdsSessionKey = "CustomerOrderIds";
+    // Os pedidos do cliente ficam em um cookie cifrado: a sessao expira em 30 minutos sem uso
+    // e o cliente precisaria digitar o codigo para continuar acompanhando.
+    private const string CustomerOrdersCookie = "PrintShop.Pedidos";
+    private const int CustomerOrdersLimit = 30;
+    private readonly IDataProtector _customerOrdersProtector;
 
     public OrderController(OrderQueueService queue, PricingService pricing,
         MercadoPagoPixService mercadoPagoPix, PageCountService pageCounter,
-        FileStorageService fileStorage, PrinterRegistryService printJobs, AdminAuditService audit)
+        FileStorageService fileStorage, PrinterRegistryService printJobs, AdminAuditService audit,
+        IDataProtectionProvider dataProtection)
     {
+        _customerOrdersProtector = dataProtection.CreateProtector("PrintShop.CustomerOrders");
         _audit = audit;
         _queue = queue;
         _pricing = pricing;
@@ -658,20 +665,44 @@ public class OrderController : Controller
 
     private List<string> GetCustomerOrderIds()
     {
-        var json = HttpContext.Session.GetString(CustomerOrderIdsSessionKey);
-        return string.IsNullOrWhiteSpace(json)
-            ? new List<string>()
-            : JsonConvert.DeserializeObject<List<string>>(json) ?? new List<string>();
+        // Items guarda o que foi adicionado nesta requisicao, antes de o navegador devolver o cookie.
+        if (HttpContext.Items[CustomerOrdersCookie] is List<string> current) return current;
+
+        var ids = new List<string>();
+        var cookie = Request.Cookies[CustomerOrdersCookie];
+        if (!string.IsNullOrWhiteSpace(cookie))
+        {
+            try
+            {
+                ids = JsonConvert.DeserializeObject<List<string>>(_customerOrdersProtector.Unprotect(cookie)) ?? ids;
+            }
+            catch (System.Security.Cryptography.CryptographicException)
+            {
+                // Cookie alterado ou de outra chave: ignora.
+            }
+        }
+
+        HttpContext.Items[CustomerOrdersCookie] = ids;
+        return ids;
     }
 
     private void AddCustomerOrderId(string id)
     {
         var ids = GetCustomerOrderIds();
-        if (!ids.Contains(id))
-        {
-            ids.Add(id);
-            HttpContext.Session.SetString(CustomerOrderIdsSessionKey, JsonConvert.SerializeObject(ids));
-        }
+        ids.Remove(id);
+        ids.Add(id);
+        if (ids.Count > CustomerOrdersLimit) ids.RemoveRange(0, ids.Count - CustomerOrdersLimit);
+
+        Response.Cookies.Append(CustomerOrdersCookie,
+            _customerOrdersProtector.Protect(JsonConvert.SerializeObject(ids)),
+            new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                IsEssential = true,
+                SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Lax,
+                MaxAge = TimeSpan.FromDays(30)
+            });
     }
 
     private bool CanCustomerView(PrintOrder order) =>

@@ -68,6 +68,13 @@ public class PrinterService
                 await PrintDocumentAsync(filePath, file, order, printerOverride);
             }
 
+            // A fila do Windows esvazia quando a impressora recebe os dados, antes de o papel sair.
+            // A margem por pagina evita avisar "pronto" com a impressao ainda em andamento.
+            if (OperatingSystem.IsWindows())
+            {
+                await Task.Delay(GetPaperOutDelay(Math.Max(1, file.PageCount) * fileCopies));
+            }
+
             return true;
         }
         catch (Exception ex)
@@ -108,20 +115,31 @@ public class PrinterService
                 SetDefaultPrinter(selectedPrinter);
             }
 
-            if (ext is ".doc" or ".docx")
+            // Arquivos do Office so sao abertos com macros bloqueadas e impressos como PDF.
+            // Nao ha fallback pelo shell: ele abriria o arquivo fora dessa protecao.
+            if (ext is ".doc" or ".docx" or ".ppt" or ".pptx")
             {
-                if (await PrintWordWithOfficeAsync(filePath, file, order, selectedPrinter))
+                var printed = ext is ".doc" or ".docx"
+                    ? await PrintWordWithOfficeAsync(filePath, file, order, selectedPrinter)
+                    : await PrintPowerPointWithOfficeAsync(filePath, file, order, selectedPrinter);
+
+                if (!printed)
                 {
-                    return;
+                    throw new InvalidOperationException(
+                        $"Nao foi possivel imprimir {file.OriginalName} pelo Office. Confira o arquivo no balcao.");
                 }
 
-                await PrintWithWindowsShellAsync(filePath, file, order);
                 return;
             }
 
-            if (ext is ".ppt" or ".pptx" &&
-                await PrintPowerPointWithOfficeAsync(filePath, file, order, selectedPrinter))
+            if (ext is ".jpg" or ".jpeg" or ".png")
             {
+                var documentName = Path.GetFileNameWithoutExtension(file.StoredName);
+                await Task.Run(() =>
+                {
+                    ImagePrinter.Print(filePath, selectedPrinter, order, documentName);
+                    WaitUntilLeavesQueue(selectedPrinter, documentName, file.OriginalName);
+                });
                 return;
             }
 
@@ -140,17 +158,7 @@ public class PrinterService
                 string.IsNullOrWhiteSpace(selectedPrinter) ? "Padrao do Windows" : selectedPrinter,
                 arguments);
 
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = executable,
-                Arguments = arguments,
-                UseShellExecute = true,
-                CreateNoWindow = false,
-                WindowStyle = ProcessWindowStyle.Hidden
-            };
-
-            using var process = Process.Start(startInfo);
-            await WaitForExitOrKillAsync(process, file.OriginalName);
+            await Task.Run(() => RunPrintProgram(executable, arguments, filePath, selectedPrinter, file.OriginalName));
         }
         finally
         {
@@ -259,6 +267,8 @@ public class PrinterService
                 }
 
                 word = wordInstance;
+                word.AutomationSecurity = 3; // sem macros
+                word.DisplayAlerts = 0;
                 word.Visible = false;
                 if (!string.IsNullOrWhiteSpace(printerName))
                 {
@@ -269,21 +279,11 @@ public class PrinterService
                 File.Copy(filePath, tempFilePath, overwrite: true);
 
                 document = word.Documents.Open(tempFilePath, ReadOnly: false, Visible: false);
-                if (!ShouldChangeWordOrientation(document, order.Orientation))
+                if (ShouldChangeWordOrientation(document, order.Orientation))
                 {
-                    _logger.LogInformation(
-                        "Word ja esta em {Orientation}. Imprimindo diretamente pelo fluxo antigo: {File}",
-                        order.Orientation,
-                        file.OriginalName);
-
-                    document.Close(SaveChanges: 0);
-                    word.Quit(SaveChanges: 0);
-                    return false;
+                    ApplyWordOrientation(document, order.Orientation);
+                    document.Repaginate();
                 }
-
-                ApplyWordOrientation(document, order.Orientation);
-                document.Repaginate();
-                document.Save();
 
                 tempPdfPath = CreateTemporaryFile(".pdf");
                 document.ExportAsFixedFormat(tempPdfPath, 17);
@@ -302,7 +302,7 @@ public class PrinterService
             {
                 _logger.LogWarning(
                     ex,
-                    "Nao foi possivel aplicar orientacao no Word para {File}. Usando fallback do Windows.",
+                    "Nao foi possivel imprimir {File} pelo Word.",
                     file.OriginalName);
                 TryCloseOfficeDocument(document);
                 TryQuitOfficeApp(word);
@@ -350,28 +350,15 @@ public class PrinterService
                 File.Copy(filePath, tempFilePath, overwrite: true);
 
                 powerPoint = powerPointInstance;
+                powerPoint.AutomationSecurity = 3; // sem macros
                 presentation = powerPoint.Presentations.Open(tempFilePath, -1, 0, 0);
-                if (!ShouldChangePowerPointOrientation(presentation, order.Orientation))
+                if (ShouldChangePowerPointOrientation(presentation, order.Orientation))
                 {
-                    _logger.LogInformation(
-                        "PowerPoint ja esta em {Orientation}. Imprimindo diretamente pelo fluxo antigo: {File}",
-                        order.Orientation,
-                        file.OriginalName);
-
-                    presentation.Close();
-                    powerPoint.Quit();
-                    return false;
+                    ApplyPowerPointOrientation(presentation, order.Orientation);
                 }
 
-                ApplyPowerPointOrientation(presentation, order.Orientation);
-                presentation.Save();
                 tempPdfPath = CreateTemporaryFile(".pdf");
                 presentation.SaveAs(tempPdfPath, 32);
-
-                if (!string.IsNullOrWhiteSpace(printerName))
-                {
-                    presentation.PrintOptions.ActivePrinter = printerName;
-                }
 
                 _logger.LogInformation(
                     "Imprimindo PowerPoint convertido para PDF temporario com orientacao {Orientation}: {File}",
@@ -387,7 +374,7 @@ public class PrinterService
             {
                 _logger.LogWarning(
                     ex,
-                    "Nao foi possivel aplicar orientacao no PowerPoint para {File}. Usando fallback configurado.",
+                    "Nao foi possivel imprimir {File} pelo PowerPoint.",
                     file.OriginalName);
                 TryCloseOfficeDocument(presentation);
                 TryQuitOfficeApp(powerPoint);
@@ -424,7 +411,6 @@ public class PrinterService
             ".pdf" => FindFirstExistingPath(GetPdfExecutableCandidates()),
             ".docx" or ".doc" => null,
             ".pptx" or ".ppt" => "POWERPNT.EXE",
-            ".jpg" or ".jpeg" or ".png" => "mspaint.exe",
             _ => null
         };
     }
@@ -509,18 +495,113 @@ public class PrinterService
         }
 
         var arguments = BuildPrintArguments(filePath, ".pdf", executable, printerName);
-        var startInfo = new ProcessStartInfo
+        RunPrintProgram(executable, arguments, filePath, printerName, Path.GetFileName(filePath));
+        Thread.Sleep(5000);
+    }
+
+    private TimeSpan GetPaperOutDelay(int pages)
+    {
+        var warmup = Math.Clamp(_configuration.GetValue<int?>("PrintShop:PrinterWarmupSeconds") ?? 10, 0, 120);
+        var perPage = Math.Clamp(_configuration.GetValue<int?>("PrintShop:SecondsPerPage") ?? 3, 0, 60);
+        return TimeSpan.FromSeconds(Math.Min(warmup + (long)perPage * pages, 900));
+    }
+
+    // Se o documento continua na fila (impressora desligada, sem papel), o pedido nao fica pronto.
+    private void WaitUntilLeavesQueue(string printerName, string documentName, string fileName)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var queueName = string.IsNullOrWhiteSpace(printerName) ? GetDefaultPrinterName() : printerName;
+        var timer = Stopwatch.StartNew();
+        while (SpoolerQueue.IsWaitingForPrinter(queueName, documentName))
+        {
+            if (timer.Elapsed > GetPrintProcessTimeout() + TimeSpan.FromMinutes(5))
+            {
+                throw new TimeoutException(
+                    $"{fileName} continua na fila do Windows. Confira a impressora antes de reenviar.");
+            }
+
+            Thread.Sleep(1000);
+        }
+    }
+
+    // A confirmacao continua sendo o programa fechar. Como o Acrobat fica aberto depois de imprimir,
+    // ele e fechado aqui assim que o documento inteiro chega na fila do Windows.
+    private void RunPrintProgram(string executable, string arguments, string filePath, string printerName, string fileName)
+    {
+        StartPrintProgram(executable, arguments, filePath, printerName, fileName);
+        WaitUntilLeavesQueue(printerName, Path.GetFileNameWithoutExtension(filePath), fileName);
+    }
+
+    private void StartPrintProgram(string executable, string arguments, string filePath, string printerName, string fileName)
+    {
+        var programName = Path.GetFileNameWithoutExtension(executable);
+        var isAcrobat = programName.StartsWith("Acro", StringComparison.OrdinalIgnoreCase);
+        // /n abre uma janela propria e /h minimizada; um Acrobat ja aberto pela pessoa nao e fechado.
+        if (isAcrobat) arguments = $"/n /s /h {arguments}";
+
+        var alreadyOpen = Process.GetProcessesByName(programName).Select(item => item.Id).ToHashSet();
+        using var process = Process.Start(new ProcessStartInfo
         {
             FileName = executable,
             Arguments = arguments,
             UseShellExecute = true,
-            CreateNoWindow = false,
             WindowStyle = ProcessWindowStyle.Hidden
-        };
+        });
+        if (process == null) return;
 
-        using var process = Process.Start(startInfo);
-        WaitForExitOrKill(process, Path.GetFileName(filePath));
-        Thread.Sleep(5000);
+        if (!isAcrobat || !OperatingSystem.IsWindows())
+        {
+            WaitForExitOrKill(process, fileName);
+            Thread.Sleep(5000);
+            return;
+        }
+
+        var queueName = string.IsNullOrWhiteSpace(printerName) ? GetDefaultPrinterName() : printerName;
+        var documentName = Path.GetFileNameWithoutExtension(filePath);
+        var timer = Stopwatch.StartNew();
+        var seenInQueue = false;
+
+        while (timer.Elapsed < GetPrintProcessTimeout())
+        {
+            var spooled = SpoolerQueue.IsSpooled(queueName, documentName);
+            // Sumiu da fila depois de aparecer: a impressora ja recebeu tudo.
+            if (spooled == true || (spooled == null && seenInQueue))
+            {
+                Thread.Sleep(3000);
+                CloseOpenedProcesses(programName, alreadyOpen);
+                return;
+            }
+
+            seenInQueue |= spooled != null;
+
+            // Fechado por conta propria ou pela pessoa.
+            if (process.HasExited && !Process.GetProcessesByName(programName).Any(item => !alreadyOpen.Contains(item.Id)))
+            {
+                return;
+            }
+
+            Thread.Sleep(250);
+        }
+
+        CloseOpenedProcesses(programName, alreadyOpen);
+        throw new TimeoutException(
+            $"Tempo esgotado ao imprimir {fileName}. Confira se saiu na impressora antes de reenviar.");
+    }
+
+    private void CloseOpenedProcesses(string programName, HashSet<int> alreadyOpen)
+    {
+        foreach (var opened in Process.GetProcessesByName(programName).Where(item => !alreadyOpen.Contains(item.Id)))
+        {
+            try
+            {
+                opened.Kill(entireProcessTree: true);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                _logger.LogDebug(ex, "Processo {Program} ja encerrado.", programName);
+            }
+        }
     }
 
     /// <summary>

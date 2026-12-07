@@ -20,6 +20,7 @@
 		<Compile Remove="PrintShop.Tests\**" />
 		<Content Remove="PrintShop.Tests\**" />
 		<None Remove="PrintShop.Tests\**" />
+		<PackageReference Include="System.Drawing.Common" Version="8.0.11" />
 	</ItemGroup>
 
 	<!-- Copia o wwwroot para o bin automaticamente -->
@@ -27,10 +28,7 @@
 		<ItemGroup>
 			<WwwrootFiles Include="$(ProjectDir)wwwroot\**\*.*" />
 		</ItemGroup>
-		<Copy
-		  SourceFiles="@(WwwrootFiles)"
-		  DestinationFiles="@(WwwrootFiles->'$(OutputPath)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')"
-		  SkipUnchangedFiles="true" />
+		<Copy SourceFiles="@(WwwrootFiles)" DestinationFiles="@(WwwrootFiles->'$(OutputPath)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
 	</Target>
 
 </Project>

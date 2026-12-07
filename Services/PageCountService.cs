@@ -93,6 +93,9 @@ public class PageCountService
                 {
                     app = Activator.CreateInstance(appType);
                     if (app == null) return (int?)null;
+                    // Arquivos vem de desconhecidos: 3 = msoAutomationSecurityForceDisable (sem macros).
+                    // Por automacao o Office libera macros; se nao der para bloquear, nao abre o arquivo.
+                    app.AutomationSecurity = 3;
                     try { app.DisplayAlerts = 0; } catch { /* PowerPoint usa outro tipo de enum */ }
                     return Math.Max(1, count(app, filePath));
                 }

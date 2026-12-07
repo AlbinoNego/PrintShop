@@ -29,3 +29,38 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 });
+
+// Atualização automática das telas do admin; a escolha fica salva neste navegador.
+document.addEventListener('DOMContentLoaded', () => {
+    const toggle = document.getElementById('autoRefreshOn');
+    const seconds = document.getElementById('autoRefreshSeconds');
+    if (!toggle || !seconds) return;
+
+    const clamp = value => Math.min(3600, Math.max(5, parseInt(value, 10) || 30));
+    toggle.checked = localStorage.getItem('autoRefreshOn') === 'true';
+    seconds.value = clamp(localStorage.getItem('autoRefreshSeconds'));
+    let timer;
+
+    // Não recarrega enquanto há algo sendo digitado ou escolhido.
+    const busy = () => ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)
+        && document.activeElement !== toggle
+        || [...document.querySelectorAll('main input[type="text"], main input:not([type])')]
+            .some(input => input.value !== input.defaultValue);
+
+    const schedule = () => {
+        clearTimeout(timer);
+        if (!toggle.checked) return;
+        timer = setTimeout(() => busy() ? schedule() : location.reload(), clamp(seconds.value) * 1000);
+    };
+
+    const save = () => {
+        seconds.value = clamp(seconds.value);
+        localStorage.setItem('autoRefreshOn', toggle.checked);
+        localStorage.setItem('autoRefreshSeconds', seconds.value);
+        schedule();
+    };
+
+    toggle.addEventListener('change', () => { save(); toggle.blur(); });
+    seconds.addEventListener('change', () => { save(); seconds.blur(); });
+    schedule();
+});
