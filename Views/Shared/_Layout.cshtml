@@ -10,16 +10,25 @@
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
-    <nav class="navbar">
+    @{
+        var isAdmin = Context.Session.GetString(PrintShop.Services.AdminAuthService.SessionKey) == "true";
+        var isHome = (string?)ViewContext.RouteData.Values["controller"] == "Home" &&
+                     (string?)ViewContext.RouteData.Values["action"] == "Index";
+    }
+    <nav class="navbar @(isAdmin ? "" : "navbar-visitor") @(isHome ? "navbar-home" : "")">
         <a href="/" class="brand">
             <span class="brand-icon">◈</span>
             <span>PrintShop</span>
         </a>
-        <button type="button" class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-expanded="false">Menu</button>
+        @* O menu recolhivel so existe para o admin, que tem muitos links. *@
+        @if (isAdmin)
+        {
+            <button type="button" class="nav-toggle" id="navToggle" aria-controls="navLinks" aria-expanded="false">Menu</button>
+        }
         <div class="nav-links" id="navLinks">
             <a href="/Order/New">Novo Pedido</a>
             <a href="/Order/MyOrders">Meus Pedidos</a>
-            @if (Context.Session.GetString(PrintShop.Services.AdminAuthService.SessionKey) == "true")
+            @if (isAdmin)
             {
                 <a href="/Order/Queue" class="btn-queue">Admin</a>
                 <a href="/Admin/Reports">Relatórios</a>

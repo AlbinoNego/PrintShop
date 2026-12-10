@@ -15,4 +15,35 @@ public class AdminSettings
     public string PowerPointPrinter { get; set; } = "";
     public string ImagePrinter { get; set; } = "";
     public bool AutomaticPrintingEnabled { get; set; } = true;
+
+    // Horario em que o agente pode imprimir ("HH:mm"); vazio = qualquer hora.
+    public string PrintStartTime { get; set; } = "";
+    public string PrintEndTime { get; set; } = "";
+
+    // Intervalo (almoco, por exemplo) em que a fila espera; vazio = sem intervalo.
+    public string PrintBreakStart { get; set; } = "";
+    public string PrintBreakEnd { get; set; } = "";
+
+    // Pedidos com mais paginas que isso esperam o atendente liberar; 0 = sem limite.
+    public int MaxAutoPrintPages { get; set; }
+
+    public bool IsWithinPrintHours(DateTime now)
+    {
+        var time = TimeOnly.FromDateTime(now);
+        return (IsInside(time, PrintStartTime, PrintEndTime) ?? true) &&
+               !(IsInside(time, PrintBreakStart, PrintBreakEnd) ?? false);
+    }
+
+    // Null quando o periodo nao esta configurado. Inicio depois do fim atravessa a meia-noite.
+    private static bool? IsInside(TimeOnly time, string startText, string endText)
+    {
+        if (!TimeOnly.TryParseExact(startText, "HH:mm", out var start) ||
+            !TimeOnly.TryParseExact(endText, "HH:mm", out var end) ||
+            start == end)
+        {
+            return null;
+        }
+
+        return start < end ? time >= start && time < end : time >= start || time < end;
+    }
 }

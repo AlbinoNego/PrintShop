@@ -64,6 +64,8 @@ builder.Services.AddRateLimiter(options =>
     // Todas as politicas sao por IP: uma janela unica para o site inteiro faria o 21o cliente
     // receber 429 e deixaria qualquer pessoa bloquear o login do admin.
     options.AddPolicy("uploads", context => PerIpFixedWindow(context, 20, TimeSpan.FromMinutes(10)));
+    // Contagem de paginas para o resumo ao vivo: um envio por arquivo escolhido.
+    options.AddPolicy("page-count", context => PerIpFixedWindow(context, 60, TimeSpan.FromMinutes(10)));
     options.AddPolicy("pix-webhook", context => PerIpFixedWindow(context, 60, TimeSpan.FromMinutes(1)));
     options.AddPolicy("admin-login", context => PerIpFixedWindow(context, 10, TimeSpan.FromMinutes(15)));
     // O codigo do pedido funciona como senha de acesso; limita tentativas de adivinhacao.

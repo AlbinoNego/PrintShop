@@ -139,13 +139,14 @@ async Task<int> RunAgentAsync()
                 return 1;
             }
 
-            if (!settings.Get().AutomaticPrintingEnabled)
+            var current = settings.Get();
+            if (!current.AutomaticPrintingEnabled || !current.IsWithinPrintHours(DateTime.Now))
             {
                 await Task.Delay(TimeSpan.FromSeconds(pollSeconds), stopping.Token);
                 continue;
             }
 
-            var job = await jobs.TryClaimNextJobAsync();
+            var job = await jobs.TryClaimNextJobAsync(current.MaxAutoPrintPages);
             if (job == null)
             {
                 await Task.Delay(TimeSpan.FromSeconds(pollSeconds), stopping.Token);

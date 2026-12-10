@@ -1,4 +1,10 @@
+@model PrintShop.Models.AdminSettings
 @{
+    var br = new System.Globalization.CultureInfo("pt-BR");
+    string Money(decimal value) => "R$ " + value.ToString("N2", br);
+    var hasColor = ViewBag.HasColor as bool? ?? false;
+    // Dados publicos da loja.
+    const string phone = "(69) 3221-0984";
     ViewData["Title"] = "Início";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
@@ -8,32 +14,121 @@
         <span class="hero-tag">Impressão Online</span>
         <h1>Imprima sem<br/><em>sair de casa.</em></h1>
         <p>Envie seus arquivos, escolha as opções e pague online. Sua impressão fica pronta na papelaria.</p>
-        <a href="/Order/New" class="btn-primary">Fazer Pedido →</a>
+        <div class="hero-actions">
+            <a href="/Order/New" class="btn-primary">Fazer Pedido →</a>
+            <a href="/Order/MyOrders" class="btn-primary">Meus Pedidos</a>
+        </div>
     </div>
     <div class="hero-visual">
-        <div class="float-card card-1">
-            <span class="card-icon">📄</span>
-            <div>
-                <strong>PDF, Word, PPT</strong>
-                <small>e imagens</small>
-            </div>
-        </div>
-        <div class="float-card card-2">
-            <span class="card-icon">🖨️</span>
-            <div>
-                <strong>Impressão automática</strong>
-                <small>após pagamento</small>
-            </div>
-        </div>
-        <div class="float-card card-3">
-            <span class="card-icon">⚡</span>
-            <div>
-                <strong>Pix ou na loja</strong>
-                <small>você escolhe</small>
-            </div>
-        </div>
+        <svg class="flow" viewBox="0 0 360 340" role="img" aria-label="O arquivo sai do celular, é impresso e vai para a sacola de retirada">
+            <defs><clipPath id="flowSlot"><rect x="0" y="182" width="360" height="100" /></clipPath></defs>
+            <circle class="fl-halo" cx="180" cy="140" r="132" />
+
+            <!-- Cena 1: o arquivo sai do celular -->
+            <g class="fl-scene fl-upload">
+                <rect class="fl-body" x="128" y="62" width="104" height="188" rx="18" />
+                <rect class="fl-screen" x="136" y="78" width="88" height="154" rx="6" />
+                <rect class="fl-track" x="150" y="206" width="60" height="7" rx="3.5" />
+                <rect class="fl-bar" x="150" y="206" width="60" height="7" rx="3.5" />
+                <g class="fl-file">
+                    <path class="fl-sheet" d="M152 108h40l18 18v58a5 5 0 0 1-5 5h-53a5 5 0 0 1-5-5v-71a5 5 0 0 1 5-5z" />
+                    <rect class="fl-mark" x="157" y="136" width="28" height="7" rx="3" />
+                    <rect class="fl-line" x="157" y="153" width="42" height="4" rx="2" />
+                    <rect class="fl-line" x="157" y="165" width="34" height="4" rx="2" />
+                </g>
+                <g class="fl-waves">
+                    <path d="M158 50q22-18 44 0" />
+                    <path d="M144 34q36-30 72 0" />
+                </g>
+            </g>
+
+            <!-- Cena 2: a folha entra na impressora e sai impressa -->
+            <g class="fl-scene fl-printing">
+                <g class="fl-feed"><rect class="fl-sheet" x="124" y="30" width="112" height="86" rx="4" /></g>
+                <rect class="fl-top" x="94" y="82" width="172" height="34" rx="8" />
+                <rect class="fl-body" x="60" y="106" width="240" height="92" rx="16" />
+                <rect class="fl-bar" x="86" y="132" width="62" height="7" rx="3.5" />
+                <circle class="fl-led" cx="268" cy="136" r="6" />
+                <rect class="fl-slot" x="98" y="176" width="164" height="10" rx="5" />
+                <g clip-path="url(#flowSlot)">
+                    <g class="fl-out">
+                        <rect class="fl-sheet" x="114" y="182" width="132" height="92" rx="4" />
+                        <rect class="fl-mark" x="130" y="198" width="54" height="8" rx="3" />
+                        <rect class="fl-line" x="130" y="217" width="100" height="5" rx="2.5" />
+                        <rect class="fl-line" x="130" y="231" width="82" height="5" rx="2.5" />
+                        <rect class="fl-line" x="130" y="245" width="100" height="5" rx="2.5" />
+                    </g>
+                </g>
+            </g>
+
+            <!-- Cena 3: as folhas caem na sacola de retirada -->
+            <g class="fl-scene fl-ready">
+                <path class="fl-handle" d="M150 124v-14a30 30 0 0 1 60 0v14" />
+                <g class="fl-drop">
+                    <rect class="fl-sheet" x="138" y="62" width="84" height="108" rx="4" />
+                    <rect class="fl-mark" x="150" y="78" width="38" height="7" rx="3" />
+                    <rect class="fl-line" x="150" y="96" width="60" height="5" rx="2.5" />
+                    <rect class="fl-line" x="150" y="110" width="48" height="5" rx="2.5" />
+                </g>
+                <path class="fl-bag" d="M110 124h140l-10 112a8 8 0 0 1-8 7h-104a8 8 0 0 1-8-7z" />
+                <g class="fl-check">
+                    <circle class="fl-done" cx="180" cy="186" r="30" />
+                    <path class="fl-icon" d="M167 187l9 9 17-19" />
+                </g>
+            </g>
+
+            <!-- Linha do fluxo: mostra em que etapa a animacao esta -->
+            <g class="fl-track-line">
+                <rect class="fl-track" x="92" y="307" width="176" height="4" rx="2" />
+                <rect class="fl-progress" x="92" y="307" width="176" height="4" rx="2" />
+                <g class="fl-node fl-node-1"><circle cx="92" cy="309" r="18" /><path d="M92 317v-15M85 308l7-7 7 7" /></g>
+                <g class="fl-node fl-node-2"><circle cx="180" cy="309" r="18" /><path d="M173 305v-6h14v6M172 305h16v9h-4v-3h-8v3h-4z" /></g>
+                <g class="fl-node fl-node-3"><circle cx="268" cy="309" r="18" /><path d="M260 305h16l-1.5 12h-13zM264 305v-2a4 4 0 0 1 8 0v2" /></g>
+            </g>
+        </svg>
     </div>
 </div>
+
+<section class="home-info">
+    <div class="home-box">
+        <h2>Papelaria Capital</h2>
+        <p>Telefone: <a href="tel:+556932210984">@phone</a></p>
+    </div>
+    <div class="home-box">
+        <h2>Preços</h2>
+        <dl class="price-list">
+            <div><dt>Preto e branco</dt><dd>@Money(Model.BlackAndWhitePrice) <small>por página</small></dd></div>
+            @if (hasColor)
+            {
+                <div><dt>Colorido</dt><dd>@Money(Model.ColorPrice) <small>por página</small></dd></div>
+            }
+            <div><dt>Plastificação</dt><dd>@Money(Model.LaminatePrice) <small>por folha</small></dd></div>
+            <div><dt>Entrega</dt><dd>@Money(Model.DeliveryFee)</dd></div>
+        </dl>
+    </div>
+</section>
+
+<section class="home-print">
+    <h2>O que imprimir aqui</h2>
+    <ul>
+        <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 17l20-9 20 9-20 9z"/><path d="M13 22v11c6 6 16 6 22 0V22"/><path d="M44 17v13"/></svg>
+            <strong>Trabalhos escolares</strong><small>Pesquisas, redações e TCCs.</small>
+        </li>
+        <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 6h26v36H12z"/><path d="M18 6v36M8 13h8M8 24h8M8 35h8M24 16h9M24 24h9"/></svg>
+            <strong>Apostilas</strong><small>Materiais de estudo com várias páginas.</small>
+        </li>
+        <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 5h19l9 9v29H11z"/><path d="M30 5v9h9M17 23h16M17 30h16M17 37h10"/></svg>
+            <strong>Documentos</strong><small>Currículos, contratos e formulários.</small>
+        </li>
+        <li>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 9h36v30H6z"/><path d="M6 33l11-11 9 9 6-6 10 10"/><circle cx="31" cy="18" r="3"/></svg>
+            <strong>Fotos</strong><small>Imagens em JPG e PNG.</small>
+        </li>
+    </ul>
+</section>
 
 <section class="steps">
     <h2>Como funciona</h2>

@@ -3,12 +3,11 @@
 @{
     ViewData["Title"] = "Configurações";
     Layout = "~/Views/Shared/_Layout.cshtml";
-    var printers = ViewBag.Printers as List<string> ?? new List<string>();
 }
 
 <div class="page-header">
     <h1>Configurações</h1>
-    <p>Controle impressoras, impressão automática e preços usados nos novos pedidos.</p>
+    <p>Controle quando imprimir automaticamente e os preços dos novos pedidos.</p>
 </div>
 
 <form action="/Admin/Settings" method="post" class="admin-settings-form">
@@ -16,47 +15,41 @@
     <div class="review-layout">
         <div class="review-main">
             <div class="review-card">
-                <h3>Impressoras</h3>
+                <h3>Impressão automática</h3>
+                <div class="field checkbox-field">
+                    <label>
+                        <input type="checkbox" name="AutomaticPrintingEnabled" value="true" @(Model.AutomaticPrintingEnabled ? "checked" : "") />
+                        Impressão automática ativada
+                    </label>
+                    <input type="hidden" name="AutomaticPrintingEnabled" value="false" />
+                </div>
                 <div class="fields-row">
                     <div class="field">
-                        <label for="DefaultPrinter">Impressora padrão</label>
-                        <input class="text-input" list="printers" name="DefaultPrinter" id="DefaultPrinter" value="@Model.DefaultPrinter" />
+                        <label for="PrintStartTime">Imprimir a partir das</label>
+                        <input class="text-input" type="time" name="PrintStartTime" id="PrintStartTime" value="@Model.PrintStartTime" />
                     </div>
                     <div class="field">
-                        <label for="PdfPrinter">PDF</label>
-                        <input class="text-input" list="printers" name="PdfPrinter" id="PdfPrinter" value="@Model.PdfPrinter" />
+                        <label for="PrintEndTime">Até as</label>
+                        <input class="text-input" type="time" name="PrintEndTime" id="PrintEndTime" value="@Model.PrintEndTime" />
                     </div>
                 </div>
                 <div class="fields-row">
                     <div class="field">
-                        <label for="WordPrinter">Word</label>
-                        <input class="text-input" list="printers" name="WordPrinter" id="WordPrinter" value="@Model.WordPrinter" />
+                        <label for="PrintBreakStart">Intervalo das</label>
+                        <input class="text-input" type="time" name="PrintBreakStart" id="PrintBreakStart" value="@Model.PrintBreakStart" />
                     </div>
                     <div class="field">
-                        <label for="PowerPointPrinter">PowerPoint</label>
-                        <input class="text-input" list="printers" name="PowerPointPrinter" id="PowerPointPrinter" value="@Model.PowerPointPrinter" />
+                        <label for="PrintBreakEnd">Até as</label>
+                        <input class="text-input" type="time" name="PrintBreakEnd" id="PrintBreakEnd" value="@Model.PrintBreakEnd" />
                     </div>
                 </div>
-                <div class="fields-row">
-                    <div class="field">
-                        <label for="ImagePrinter">Imagens</label>
-                        <input class="text-input" list="printers" name="ImagePrinter" id="ImagePrinter" value="@Model.ImagePrinter" />
-                    </div>
-                    <div class="field checkbox-field">
-                        <label>
-                            <input type="checkbox" name="AutomaticPrintingEnabled" value="true" @(Model.AutomaticPrintingEnabled ? "checked" : "") />
-                            Impressão automática ativada
-                        </label>
-                        <input type="hidden" name="AutomaticPrintingEnabled" value="false" />
-                    </div>
+                <p class="form-hint">No intervalo o arquivo em andamento termina e os demais esperam o fim dele.</p>
+                <p class="form-hint">Fora desse horário os pedidos esperam na fila. Deixe vazio para imprimir a qualquer hora.</p>
+                <div class="field">
+                    <label for="MaxAutoPrintPages">Limite de páginas por pedido</label>
+                    <input class="text-input" type="number" min="0" step="1" name="MaxAutoPrintPages" id="MaxAutoPrintPages" value="@Model.MaxAutoPrintPages" />
                 </div>
-
-                <datalist id="printers">
-                    @foreach (var printer in printers)
-                    {
-                        <option value="@printer"></option>
-                    }
-                </datalist>
+                <p class="form-hint">Pedidos acima do limite (páginas × cópias) só imprimem depois de você liberar. Use 0 para não limitar.</p>
             </div>
 
             <div class="review-card">

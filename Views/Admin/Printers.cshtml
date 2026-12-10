@@ -92,6 +92,31 @@
     </section>
 </div>
 
+<section class="review-card printer-defaults">
+    <h3>Impressoras padrão</h3>
+    <p class="muted-copy">Usadas quando o trabalho não tem uma impressora definida.</p>
+    <form action="/Admin/SavePrinterDefaults" method="post">
+        @Html.AntiForgeryToken()
+        <div class="defaults-grid">
+            @foreach (var (field, label, value) in new[]
+            {
+                ("defaultPrinter", "Geral", Model.Settings.DefaultPrinter),
+                ("pdfPrinter", "PDF", Model.Settings.PdfPrinter),
+                ("wordPrinter", "Word", Model.Settings.WordPrinter),
+                ("powerPointPrinter", "PowerPoint", Model.Settings.PowerPointPrinter),
+                ("imagePrinter", "Imagens", Model.Settings.ImagePrinter)
+            })
+            {
+                <div class="field">
+                    <label for="@field">@label</label>
+                    <input class="text-input" id="@field" name="@field" value="@value" list="system-printers" />
+                </div>
+            }
+        </div>
+        <button type="submit" class="btn-primary">Salvar impressoras padrão</button>
+    </form>
+</section>
+
 <section class="queue-table-wrapper printer-jobs">
     <div class="section-title-row">
         <div>
@@ -139,7 +164,11 @@
                         <td>@(job.RequiresPrinterAttention ? "Sem impressora compatível"
                               : job.PrinterName ?? (job.Status == PrintJobStatus.Pending ? "Distribuição pendente" : "Impressora removida"))</td>
                         <td>
-                            @if (job.RequiresPrinterAttention)
+                            @if (job.Status == PrintJobStatus.Pending && Model.HeldOrderIds.Contains(job.PrintOrderId))
+                            {
+                                <span class="status-pill job-attention">Aguardando liberação</span>
+                            }
+                            else if (job.RequiresPrinterAttention)
                             {
                                 <span class="status-pill job-attention">Configurar impressora</span>
                             }

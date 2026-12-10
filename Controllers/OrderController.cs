@@ -26,12 +26,14 @@ public class OrderController : Controller
     private const string CustomerOrdersCookie = "PrintShop.Pedidos";
     private const int CustomerOrdersLimit = 30;
     private readonly IDataProtector _customerOrdersProtector;
+    private readonly AdminSettingsService _adminSettings;
 
     public OrderController(OrderQueueService queue, PricingService pricing,
         MercadoPagoPixService mercadoPagoPix, PageCountService pageCounter,
         FileStorageService fileStorage, PrinterRegistryService printJobs, AdminAuditService audit,
-        IDataProtectionProvider dataProtection)
+        IDataProtectionProvider dataProtection, AdminSettingsService adminSettings)
     {
+        _adminSettings = adminSettings;
         _customerOrdersProtector = dataProtection.CreateProtector("PrintShop.CustomerOrders");
         _audit = audit;
         _queue = queue;
@@ -245,6 +247,73 @@ public class OrderController : Controller
         return RedirectToAction("Review", new { id = order.Id });
     }
 
+    // POST /Order/CountPages - conta as paginas de um arquivo antes do envio, sem criar pedido
+    [HttpPost]
+    [EnableRateLimiting("page-count")]
+    public async Task<IActionResult> CountPages(IFormFile? file)
+    {
+        if (file == null) return BadRequest();
+
+        var ext = Path.GetExtension(file.FileName).ToLower();
+        if (!AllowedExtensions.Contains(ext) ||
+            file.Length > 50 * 1024 * 1024 ||
+            !await HasExpectedSignatureAsync(file, ext))
+        {
+            return BadRequest();
+        }
+
+        var storedName = await _fileStorage.SaveAsync(file, ext);
+        try
+        {
+            var pages = await Task.Run(() => _pageCounter.CountPages(_fileStorage.GetPath(storedName), file.FileName));
+            return Json(new { pages });
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or System.Xml.XmlException)
+        {
+            return BadRequest();
+        }
+        finally
+        {
+            _fileStorage.Delete(storedName);
+        }
+    }
+
+    // POST /Order/Quote - valor estimado do resumo ao vivo, com as mesmas regras do pedido
+    [HttpPost]
+    public IActionResult Quote(
+        PrintColor color, PaperType paperType, bool laminate, PrintSides sides,
+        FulfillmentMethod fulfillmentMethod, List<int>? pages, List<int>? copies)
+    {
+        var order = new PrintOrder
+        {
+            Color = color,
+            PaperType = paperType,
+            Laminate = laminate,
+            Sides = sides,
+            FulfillmentMethod = fulfillmentMethod,
+            DeliveryFee = fulfillmentMethod == FulfillmentMethod.Delivery ? _pricing.GetDeliveryFee() : 0m,
+            Files = (pages ?? new List<int>())
+                .Take(100)
+                .Select((count, index) => new UploadedFile
+                {
+                    PageCount = Math.Clamp(count, 1, 5000),
+                    Copies = Math.Clamp(GetCopyAt(copies, index, 1), 1, 100)
+                })
+                .ToList()
+        };
+
+        var price = _pricing.GetBreakdown(order);
+        return Json(new
+        {
+            pages = price.TotalPrintedPages,
+            sheets = price.TotalSheets,
+            print = price.PrintSubtotal,
+            laminate = price.LaminateSubtotal,
+            delivery = price.DeliverySubtotal,
+            total = price.Total
+        });
+    }
+
     // GET /Order/MyOrders - acompanhamento do cliente
     public async Task<IActionResult> MyOrders()
     {
@@ -397,6 +466,8 @@ public class OrderController : Controller
             return RedirectToAction("Payment", new { id });
         }
 
+        // So a primeira confirmacao do rascunho vira registro; voltar e pagar de novo nao duplica.
+        var isNewOrder = order.Status == OrderStatus.Draft;
         order.PaymentMethod = parsedPaymentMethod;
 
         if (order.FulfillmentMethod == FulfillmentMethod.Delivery)
@@ -417,6 +488,7 @@ public class OrderController : Controller
             order.PaymentConfirmed = false;
             order.MercadoPagoIdempotencyKey ??= Guid.NewGuid().ToString("D");
             await _queue.UpdateAsync(order);
+            if (isNewOrder) LogAdminOrder(order);
 
             if (HasUsablePixPayment(order))
             {
@@ -451,6 +523,7 @@ public class OrderController : Controller
         order.PaymentConfirmed = false;
         order.Status = OrderStatus.PendingPayment;
         await _queue.UpdateAsync(order);
+        if (isNewOrder) LogAdminOrder(order);
 
         return RedirectToAction("Success", new { id });
     }
@@ -507,6 +580,7 @@ public class OrderController : Controller
             .Where(order => order.PaymentConfirmed && order.Status != OrderStatus.Cancelled)
             .Sum(order => order.TotalPrice);
         ViewBag.QueueVersion = GetQueueVersion(allOrders);
+        ViewBag.HeldOrderIds = _printJobs.GetHeldOrderIds(_adminSettings.Get().MaxAutoPrintPages);
 
         var orders = allOrders;
         if (!string.IsNullOrWhiteSpace(status) &&
@@ -625,9 +699,25 @@ public class OrderController : Controller
         order.Status = OrderStatus.PaymentConfirmed;
         await _queue.UpdateAsync(order);
         await _printJobs.EnqueueOrderAsync(order, forceNewJobs: true);
+        await _printJobs.ReleaseOrderAsync(order.Id);
         _audit.Log(HttpContext, "Reimprimiu pedido", $"Pedido #{order.Id}");
 
         TempData["Success"] = $"Pedido #{order.Id} reenviado para a fila de impressão.";
+        return RedirectToAction("Queue");
+    }
+
+    // Libera um pedido que passou do limite de paginas da impressao automatica.
+    [HttpPost]
+    public async Task<IActionResult> ReleasePrint(string id)
+    {
+        if (!IsAdminLoggedIn()) return Unauthorized();
+
+        if (await _printJobs.ReleaseOrderAsync(id) > 0)
+        {
+            _audit.Log(HttpContext, "Liberou impressão", $"Pedido #{id}");
+            TempData["Success"] = $"Pedido #{id} liberado para impressão.";
+        }
+
         return RedirectToAction("Queue");
     }
 
@@ -660,6 +750,14 @@ public class OrderController : Controller
         OrderStatus.Cancelled => "Cancelado",
         _ => status.ToString()
     };
+
+    private void LogAdminOrder(PrintOrder order)
+    {
+        if (!IsAdminLoggedIn()) return;
+
+        _audit.Log(HttpContext, "Fez um pedido", $"Pedido #{order.Id}",
+            $"{(order.PaymentMethod == PaymentMethod.Pix ? "PIX" : "Na loja")}, R$ {order.TotalPrice:F2}, {order.Files.Count} arquivo(s)");
+    }
 
     private bool IsAdminLoggedIn() => AdminAuthService.IsLoggedIn(HttpContext);
 

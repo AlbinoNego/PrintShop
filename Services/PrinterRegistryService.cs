@@ -255,7 +255,42 @@ public class PrinterRegistryService
         await transaction.CommitAsync();
     }
 
-    public async Task<PrintJob?> TryClaimNextJobAsync()
+    // Soma de paginas x copias do pedido, comparada com o limite de impressao automatica.
+    private const string OrderPagesSql =
+        "(SELECT COALESCE(SUM(PageCount * MAX(Copies, 1)), 0) FROM UploadedFiles WHERE PrintOrderId = j.PrintOrderId)";
+
+    /// <summary>Pedidos parados na fila por passarem do limite e ainda sem liberacao do atendente.</summary>
+    public HashSet<string> GetHeldOrderIds(int maxAutoPages)
+    {
+        var ids = new HashSet<string>();
+        if (maxAutoPages <= 0) return ids;
+
+        using var connection = CreateConnection();
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT DISTINCT j.PrintOrderId FROM PrintJobs j
+            WHERE j.Status = $pending AND j.Released = 0 AND {OrderPagesSql} > $max;
+            """;
+        command.Parameters.AddWithValue("$pending", (int)PrintJobStatus.Pending);
+        command.Parameters.AddWithValue("$max", maxAutoPages);
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) ids.Add(reader.GetString(0));
+        return ids;
+    }
+
+    public async Task<int> ReleaseOrderAsync(string orderId)
+    {
+        await using var connection = CreateConnection();
+        await connection.OpenAsync();
+        var command = connection.CreateCommand();
+        command.CommandText = "UPDATE PrintJobs SET Released = 1 WHERE PrintOrderId = $orderId AND Status = $pending;";
+        command.Parameters.AddWithValue("$orderId", orderId);
+        command.Parameters.AddWithValue("$pending", (int)PrintJobStatus.Pending);
+        return await command.ExecuteNonQueryAsync();
+    }
+
+    public async Task<PrintJob?> TryClaimNextJobAsync(int maxAutoPages = 0)
     {
         await using var connection = CreateConnection();
         await connection.OpenAsync();
@@ -263,7 +298,7 @@ public class PrinterRegistryService
 
         var select = connection.CreateCommand();
         select.Transaction = (SqliteTransaction)transaction;
-        select.CommandText = """
+        select.CommandText = $"""
             SELECT j.Id, j.PrintOrderId, j.UploadedFileId, f.OriginalName, p.Id, p.Name, p.SystemName,
                    j.Status, j.Attempts, j.LastError, j.CreatedAt, j.UpdatedAt, 0 AS RequiresPrinterAttention
             FROM PrintJobs j
@@ -274,6 +309,7 @@ public class PrinterRegistryService
                 AND (o.Sides <> $duplex OR p.SupportsDuplex = 1)
             LEFT JOIN UploadedFiles f ON f.Id = j.UploadedFileId
             WHERE j.Status = $pending
+              AND ($max <= 0 OR j.Released = 1 OR {OrderPagesSql} <= $max)
             ORDER BY j.CreatedAt,
                 (SELECT COUNT(1) FROM PrintJobs load
                  WHERE load.PrinterId = p.Id AND load.Status IN ($pending, $processing)),
@@ -281,6 +317,7 @@ public class PrinterRegistryService
             LIMIT 1;
             """;
         select.Parameters.AddWithValue("$pending", (int)PrintJobStatus.Pending);
+        select.Parameters.AddWithValue("$max", maxAutoPages);
         select.Parameters.AddWithValue("$processing", (int)PrintJobStatus.Processing);
         select.Parameters.AddWithValue("$color", (int)PrintColor.Color);
         select.Parameters.AddWithValue("$a3", (int)PaperType.A3_75g);
@@ -554,6 +591,7 @@ public class PrinterRegistryService
                 LastError TEXT NULL,
                 CreatedAt TEXT NOT NULL,
                 UpdatedAt TEXT NOT NULL,
+                Released INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (PrintOrderId) REFERENCES Orders(Id) ON DELETE CASCADE,
                 FOREIGN KEY (UploadedFileId) REFERENCES UploadedFiles(Id) ON DELETE CASCADE,
                 FOREIGN KEY (PrinterId) REFERENCES Printers(Id) ON DELETE SET NULL
@@ -571,6 +609,17 @@ public class PrinterRegistryService
             );
             """;
         command.ExecuteNonQuery();
+
+        // Bancos criados antes da liberacao manual nao tem a coluna.
+        using (var column = connection.CreateCommand())
+        {
+            column.CommandText = "SELECT COUNT(1) FROM pragma_table_info('PrintJobs') WHERE name = 'Released';";
+            if (Convert.ToInt64(column.ExecuteScalar()) == 0)
+            {
+                column.CommandText = "ALTER TABLE PrintJobs ADD COLUMN Released INTEGER NOT NULL DEFAULT 0;";
+                column.ExecuteNonQuery();
+            }
+        }
 
         // Garante no banco que a mesma impressora do Windows nao seja cadastrada duas vezes.
         // Bancos que ja tem duplicadas ficam sem o indice ate o admin remove-las; o proximo

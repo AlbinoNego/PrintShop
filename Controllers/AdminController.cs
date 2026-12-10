@@ -164,7 +164,6 @@ public class AdminController : Controller
             return RedirectToAction("Login", new { returnUrl = "/Admin/Settings" });
         }
 
-        ViewBag.Printers = _printer.GetAvailablePrinters();
         return View(_settings.Get());
     }
 
@@ -182,7 +181,9 @@ public class AdminController : Controller
             Jobs = _printerRegistry.GetRecentJobs(status),
             SystemPrinters = _printer.GetAvailablePrinters(),
             Summary = _printerRegistry.GetJobSummary(),
-            SelectedStatus = status
+            SelectedStatus = status,
+            Settings = _settings.Get(),
+            HeldOrderIds = _printerRegistry.GetHeldOrderIds(_settings.Get().MaxAutoPrintPages)
         });
     }
 
@@ -261,6 +262,8 @@ public class AdminController : Controller
         }
 
         _audit.Log(HttpContext, "Reenviou trabalho de impressão", $"Pedido #{orderId}", $"Trabalho {id}");
+        // Reenvio manual ja e uma liberacao do atendente.
+        await _printerRegistry.ReleaseOrderAsync(orderId);
         var order = await _queue.GetAsync(orderId);
         if (order != null && order.Status != OrderStatus.Cancelled)
         {
@@ -269,6 +272,25 @@ public class AdminController : Controller
         }
 
         TempData["Success"] = "Arquivos pendentes deste pedido foram reenviados para a fila de impressão.";
+        return RedirectToAction(nameof(Printers));
+    }
+
+    [HttpPost]
+    public IActionResult SavePrinterDefaults(
+        string? defaultPrinter, string? pdfPrinter, string? wordPrinter, string? powerPointPrinter, string? imagePrinter)
+    {
+        if (!AdminAuthService.IsLoggedIn(HttpContext)) return Unauthorized();
+
+        var before = _settings.Get();
+        var after = _settings.Get();
+        after.DefaultPrinter = defaultPrinter ?? "";
+        after.PdfPrinter = pdfPrinter ?? "";
+        after.WordPrinter = wordPrinter ?? "";
+        after.PowerPointPrinter = powerPointPrinter ?? "";
+        after.ImagePrinter = imagePrinter ?? "";
+        _settings.Save(after);
+        _audit.Log(HttpContext, "Alterou impressoras padrão", "", DescribeSettingsChanges(before, after));
+        TempData["Success"] = "Impressoras padrão salvas.";
         return RedirectToAction(nameof(Printers));
     }
 
@@ -287,13 +309,33 @@ public class AdminController : Controller
             GlossyExtra = ReadDecimal(form, nameof(AdminSettings.GlossyExtra), current.GlossyExtra),
             LaminatePrice = ReadDecimal(form, nameof(AdminSettings.LaminatePrice), current.LaminatePrice),
             DeliveryFee = ReadDecimal(form, nameof(AdminSettings.DeliveryFee), current.DeliveryFee),
-            DefaultPrinter = form[nameof(AdminSettings.DefaultPrinter)].ToString(),
-            PdfPrinter = form[nameof(AdminSettings.PdfPrinter)].ToString(),
-            WordPrinter = form[nameof(AdminSettings.WordPrinter)].ToString(),
-            PowerPointPrinter = form[nameof(AdminSettings.PowerPointPrinter)].ToString(),
-            ImagePrinter = form[nameof(AdminSettings.ImagePrinter)].ToString(),
+            // As impressoras padrao sao salvas na tela de Impressoras.
+            DefaultPrinter = current.DefaultPrinter,
+            PdfPrinter = current.PdfPrinter,
+            WordPrinter = current.WordPrinter,
+            PowerPointPrinter = current.PowerPointPrinter,
+            ImagePrinter = current.ImagePrinter,
+            PrintStartTime = form[nameof(AdminSettings.PrintStartTime)].ToString(),
+            PrintEndTime = form[nameof(AdminSettings.PrintEndTime)].ToString(),
+            PrintBreakStart = form[nameof(AdminSettings.PrintBreakStart)].ToString(),
+            PrintBreakEnd = form[nameof(AdminSettings.PrintBreakEnd)].ToString(),
+            MaxAutoPrintPages = int.TryParse(form[nameof(AdminSettings.MaxAutoPrintPages)], out var maxPages)
+                ? Math.Clamp(maxPages, 0, 100000)
+                : 0,
             AutomaticPrintingEnabled = form[nameof(AdminSettings.AutomaticPrintingEnabled)].Any(value => value == "true")
         };
+
+        if (string.IsNullOrEmpty(settings.PrintStartTime) != string.IsNullOrEmpty(settings.PrintEndTime))
+        {
+            TempData["Error"] = "Preencha o início e o fim do horário de impressão, ou deixe os dois vazios.";
+            return RedirectToAction("Settings");
+        }
+
+        if (string.IsNullOrEmpty(settings.PrintBreakStart) != string.IsNullOrEmpty(settings.PrintBreakEnd))
+        {
+            TempData["Error"] = "Preencha o início e o fim do intervalo, ou deixe os dois vazios.";
+            return RedirectToAction("Settings");
+        }
 
         _settings.Save(settings);
         _audit.Log(HttpContext, "Alterou configurações", "", DescribeSettingsChanges(current, settings));

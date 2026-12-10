@@ -45,7 +45,12 @@ public class AdminSettingsService
             WordPrinter = GetString(values, nameof(AdminSettings.WordPrinter), defaults.WordPrinter),
             PowerPointPrinter = GetString(values, nameof(AdminSettings.PowerPointPrinter), defaults.PowerPointPrinter),
             ImagePrinter = GetString(values, nameof(AdminSettings.ImagePrinter), defaults.ImagePrinter),
-            AutomaticPrintingEnabled = GetBool(values, nameof(AdminSettings.AutomaticPrintingEnabled), defaults.AutomaticPrintingEnabled)
+            AutomaticPrintingEnabled = GetBool(values, nameof(AdminSettings.AutomaticPrintingEnabled), defaults.AutomaticPrintingEnabled),
+            PrintStartTime = GetString(values, nameof(AdminSettings.PrintStartTime), defaults.PrintStartTime),
+            PrintEndTime = GetString(values, nameof(AdminSettings.PrintEndTime), defaults.PrintEndTime),
+            PrintBreakStart = GetString(values, nameof(AdminSettings.PrintBreakStart), defaults.PrintBreakStart),
+            PrintBreakEnd = GetString(values, nameof(AdminSettings.PrintBreakEnd), defaults.PrintBreakEnd),
+            MaxAutoPrintPages = (int)GetDecimal(values, nameof(AdminSettings.MaxAutoPrintPages), defaults.MaxAutoPrintPages)
         };
     }
 
@@ -68,6 +73,11 @@ public class AdminSettingsService
         Set(connection, transaction, nameof(AdminSettings.PowerPointPrinter), settings.PowerPointPrinter);
         Set(connection, transaction, nameof(AdminSettings.ImagePrinter), settings.ImagePrinter);
         Set(connection, transaction, nameof(AdminSettings.AutomaticPrintingEnabled), settings.AutomaticPrintingEnabled);
+        Set(connection, transaction, nameof(AdminSettings.PrintStartTime), settings.PrintStartTime);
+        Set(connection, transaction, nameof(AdminSettings.PrintEndTime), settings.PrintEndTime);
+        Set(connection, transaction, nameof(AdminSettings.PrintBreakStart), settings.PrintBreakStart);
+        Set(connection, transaction, nameof(AdminSettings.PrintBreakEnd), settings.PrintBreakEnd);
+        Set(connection, transaction, nameof(AdminSettings.MaxAutoPrintPages), (decimal)settings.MaxAutoPrintPages);
 
         transaction.Commit();
     }

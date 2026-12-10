@@ -12,11 +12,13 @@
     <p>Preencha os dados abaixo para enviar seus arquivos para impressão.</p>
 </div>
 
-<form action="/Order/Upload" method="post" enctype="multipart/form-data" class="order-form" id="orderForm">
+<form action="/Order/Upload" method="post" enctype="multipart/form-data" class="order-page" id="orderForm">
     @Html.AntiForgeryToken()
     <input type="hidden" name="existingOrderId" value="@editOrder?.Id" />
     <input type="hidden" name="copies" id="copies" value="1" />
     <div id="removedFiles"></div>
+
+    <div class="order-form">
 
     <!-- PASSO 1: Arquivos -->
     <div class="form-section">
@@ -37,7 +39,7 @@
                 <div class="file-list">
                     @foreach (var file in editOrder.Files)
                     {
-                        <div class="file-item existing-file" data-file-id="@file.Id">
+                        <div class="file-item existing-file" data-file-id="@file.Id" data-pages="@file.PageCount">
                             <span class="file-icon">📄</span>
                             <div class="file-info">
                                 <strong>@file.OriginalName</strong>
@@ -55,6 +57,7 @@
                 </div>
             }
             <div class="file-list" id="fileList"></div>
+            <button type="button" class="btn-ghost add-more" id="addMore" hidden>+ Adicionar mais arquivos</button>
         </div>
     </div>
 
@@ -219,12 +222,27 @@
         </div>
     </div>
 
-    <div class="form-footer">
+    </div>
+
+    <aside class="order-summary" aria-label="Resumo do pedido">
+        <h2>Resumo</h2>
+        <dl>
+            <div><dt>Arquivos</dt><dd id="sumFiles">0</dd></div>
+            <div><dt>Páginas</dt><dd id="sumPages">0</dd></div>
+            <div><dt>Folhas</dt><dd id="sumSheets">0</dd></div>
+            <div><dt>Impressão</dt><dd id="sumPrint">—</dd></div>
+            <div id="sumLaminateRow" hidden><dt>Plastificação</dt><dd id="sumLaminate"></dd></div>
+            <div id="sumDeliveryRow" hidden><dt>Entrega</dt><dd id="sumDelivery"></dd></div>
+        </dl>
+        <div class="summary-total">
+            <span>Total estimado</span>
+            <strong id="sumTotal" aria-live="polite">—</strong>
+        </div>
         <button type="submit" class="btn-primary btn-lg" id="submitBtn" @(isEditing ? "" : "disabled")>
             Revisar pedido →
         </button>
-        <p class="form-hint">O valor exato será calculado na próxima tela.</p>
-    </div>
+        <p class="form-hint" id="sumHint">Envie um arquivo para ver o valor.</p>
+    </aside>
 
 </form>
 
@@ -242,7 +260,8 @@ let selectedFiles = new DataTransfer();
 let selectedFileCopies = [];
 
 uploadZone.addEventListener('click', e => {
-    if (e.target.closest('.file-remove, .file-preview, .file-copy-control')) return;
+    // Toques na lista de arquivos nao abrem o seletor; para isso ha o botao "Adicionar mais".
+    if (e.target.closest('.file-list')) return;
     fileInput.click();
 });
 uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
@@ -259,6 +278,7 @@ function addFiles(files) {
     for (const f of files) {
         selectedFiles.items.add(f);
         selectedFileCopies.push(1);
+        countPages(f);
     }
     fileInput.files = selectedFiles.files;
     renderFileList();
@@ -291,6 +311,7 @@ function removeExistingFile(fileId) {
 
     remainingExistingFiles = Math.max(0, remainingExistingFiles - 1);
     updateSubmitState();
+    updateSummary();
 }
 
 function renderFileList() {
@@ -300,8 +321,8 @@ function renderFileList() {
         <div class="file-item">
             <span class="file-icon">${getIcon(f.name)}</span>
             <div class="file-info">
-                <strong>${f.name}</strong>
-                <small>${(f.size / 1024).toFixed(0)} KB</small>
+                <strong>${escapeHtml(f.name)}</strong>
+                <small>${(f.size / 1024).toFixed(0)} KB${pageLabel(f)}</small>
             </div>
             <div class="file-copy-control">
                 <label>Cópias</label>
@@ -311,11 +332,108 @@ function renderFileList() {
             <button type="button" class="file-remove" onclick="event.stopPropagation(); removeFile(${i})">✕</button>
         </div>
     `).join('');
+    const hasFiles = files.length > 0 || remainingExistingFiles > 0;
+    document.getElementById('uploadPlaceholder').hidden = hasFiles;
+    document.getElementById('addMore').hidden = !hasFiles;
+    updateSummary();
+}
+
+// Paginas de cada arquivo: numero, null enquanto conta, 0 se nao foi possivel contar.
+const pageCounts = new Map();
+const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+let countQueue = Promise.resolve();
+
+function countPages(file) {
+    pageCounts.set(file, null);
+    // Um arquivo por vez: o Word nao conta varios ao mesmo tempo.
+    countQueue = countQueue.then(async () => {
+        const body = new FormData();
+        body.append('__RequestVerificationToken', token);
+        body.append('file', file);
+        try {
+            const res = await fetch('/Order/CountPages', { method: 'POST', body });
+            pageCounts.set(file, res.ok ? (await res.json()).pages : 0);
+        } catch {
+            pageCounts.set(file, 0);
+        }
+        renderFileList();
+    });
+}
+
+function pageLabel(file) {
+    const pages = pageCounts.get(file);
+    if (pages === null) return ' · contando páginas…';
+    return pages ? ` · ${pages} pág.` : ' · páginas não contadas';
+}
+
+function escapeHtml(text) {
+    return text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+}
+
+let quoteTimer;
+let quoteRequest = 0;
+
+function updateSummary() {
+    clearTimeout(quoteTimer);
+    quoteTimer = setTimeout(quote, 250);
+}
+
+async function quote() {
+    const request = ++quoteRequest;
+    const form = document.getElementById('orderForm');
+    const items = [
+        ...[...document.querySelectorAll('.existing-file')].map(item => ({
+            pages: Number(item.dataset.pages),
+            copies: item.querySelector('.file-copy-input').value
+        })),
+        ...Array.from(selectedFiles.files).map((file, i) => ({
+            pages: pageCounts.get(file),
+            copies: selectedFileCopies[i] || 1
+        }))
+    ];
+    const counted = items.filter(item => item.pages);
+
+    const body = new FormData();
+    body.append('__RequestVerificationToken', token);
+    ['color', 'paperType', 'laminate', 'sides', 'fulfillmentMethod']
+        .forEach(name => body.append(name, new FormData(form).get(name)));
+    counted.forEach(item => {
+        body.append('pages', item.pages);
+        body.append('copies', normalizeCopies(item.copies));
+    });
+
+    let price;
+    try {
+        const res = await fetch('/Order/Quote', { method: 'POST', body });
+        if (!res.ok) throw new Error();
+        price = await res.json();
+    } catch {
+        document.getElementById('sumHint').textContent = 'Não foi possível calcular agora. O valor aparece na próxima tela.';
+        return;
+    }
+    if (request !== quoteRequest) return;
+
+    const set = (id, value) => document.getElementById(id).textContent = value;
+    const money = value => counted.length ? formatBRL(value) : '—';
+    set('sumFiles', items.length);
+    set('sumPages', price.pages);
+    set('sumSheets', price.sheets);
+    set('sumPrint', money(price.print));
+    set('sumTotal', money(price.total));
+    set('sumLaminate', formatBRL(price.laminate));
+    set('sumDelivery', formatBRL(price.delivery));
+    document.getElementById('sumLaminateRow').hidden = !price.laminate;
+    document.getElementById('sumDeliveryRow').hidden = !price.delivery;
+    set('sumHint', items.length === 0 ? 'Envie um arquivo para ver o valor.'
+        : items.some(item => item.pages === null) ? 'Contando páginas…'
+        : counted.length < items.length ? 'Há arquivos sem contagem; o valor final aparece na revisão.'
+        : 'Confira o valor final na revisão.');
 }
 
 function updateFileCopies(index, value) {
     selectedFileCopies[index] = normalizeCopies(value);
     saveDraft();
+    updateSummary();
 }
 
 function previewSelectedFile(index) {
@@ -440,5 +558,10 @@ if (isEditingExistingOrder) {
 } else {
     restoreDraft();
 }
+
+document.getElementById('addMore').addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+document.getElementById('orderForm').addEventListener('input', updateSummary);
+document.getElementById('orderForm').addEventListener('change', updateSummary);
+renderFileList();
 </script>
 }

@@ -1,10 +1,19 @@
 using Microsoft.AspNetCore.Mvc;
+using PrintShop.Services;
 
 namespace PrintShop.Controllers;
 
 public class HomeController : Controller
 {
-    public IActionResult Index() => View();
+    // Os precos da tela inicial sao os mesmos configurados pelo admin.
+    public IActionResult Index(
+        [FromServices] AdminSettingsService settings,
+        [FromServices] PrinterRegistryService printers)
+    {
+        // Colorido so e anunciado quando ha uma impressora colorida cadastrada.
+        ViewBag.HasColor = printers.GetPrinters().Any(printer => printer.SupportsColor);
+        return View(settings.Get());
+    }
 
     // Destino do UseExceptionHandler em producao: nunca mostra detalhes do erro ao cliente.
     [IgnoreAntiforgeryToken]

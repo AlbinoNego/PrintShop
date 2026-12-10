@@ -178,6 +178,44 @@ public class QueueAndPrintJobTests : IDisposable
         Assert.Equal(PrinterRemovalResult.NotFound, _jobs.RemovePrinter("nao-existe"));
     }
 
+    [Fact]
+    public async Task Pedido_acima_do_limite_espera_liberacao()
+    {
+        var order = await AddPaidOrderAsync((10, 3));
+        await _jobs.EnqueueOrderAsync(order);
+        _jobs.AddPrinter(new PrinterDefinition { Name = "Laser", SystemName = "L" });
+
+        Assert.Null(await _jobs.TryClaimNextJobAsync(20));
+        Assert.Equal(new[] { order.Id }, _jobs.GetHeldOrderIds(20));
+
+        await _jobs.ReleaseOrderAsync(order.Id);
+
+        Assert.Empty(_jobs.GetHeldOrderIds(20));
+        Assert.NotNull(await _jobs.TryClaimNextJobAsync(20));
+    }
+
+    [Theory]
+    [InlineData("08:00", "18:00", 12, true)]
+    [InlineData("08:00", "18:00", 0, false)]
+    [InlineData("18:00", "02:00", 0, true)]
+    [InlineData("18:00", "02:00", 12, false)]
+    [InlineData("", "", 0, true)]
+    public void Respeita_o_horario_de_impressao(string start, string end, int hour, bool allowed)
+    {
+        var settings = new AdminSettings { PrintStartTime = start, PrintEndTime = end };
+        Assert.Equal(allowed, settings.IsWithinPrintHours(new DateTime(2026, 1, 1, hour, 0, 0)));
+    }
+
+    [Theory]
+    [InlineData(11, true)]
+    [InlineData(12, false)]
+    [InlineData(13, true)]
+    public void Intervalo_pausa_a_fila_e_depois_retoma(int hour, bool allowed)
+    {
+        var settings = new AdminSettings { PrintBreakStart = "12:00", PrintBreakEnd = "13:00" };
+        Assert.Equal(allowed, settings.IsWithinPrintHours(new DateTime(2026, 1, 1, hour, 0, 0)));
+    }
+
     private async Task<PrintOrder> AddPaidOrderAsync(params (int Pages, int Copies)[] files)
     {
         var order = TestStorage.Order(files);

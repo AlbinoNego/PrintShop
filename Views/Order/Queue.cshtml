@@ -6,6 +6,7 @@
     var selectedOrder = ViewBag.SelectedOrder as PrintOrder;
     var selectedStatus = ViewBag.Status as string ?? "";
     var search = ViewBag.Search as string ?? "";
+    var heldOrders = ViewBag.HeldOrderIds as HashSet<string> ?? new HashSet<string>();
 }
 
 <div class="page-header">
@@ -150,10 +151,22 @@
                             <span class="status-pill @order.Status.ToString().ToLower()">
                                 @GetStatusLabel(order.Status)
                             </span>
+                            @if (heldOrders.Contains(order.Id))
+                            {
+                                <small class="held-note">Aguardando liberação (@order.Files.Sum(file => file.PageCount * Math.Max(1, file.Copies)) pág.)</small>
+                            }
                         </td>
                         <td>
                             <div class="queue-actions">
                             <a href="/Order/Queue?selectedId=@order.Id&status=@selectedStatus&search=@search" class="btn-action btn-link-action">Detalhes</a>
+                            @if (heldOrders.Contains(order.Id))
+                            {
+                                <form action="/Order/ReleasePrint" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@order.Id" />
+                                    <button type="submit" class="btn-action">Liberar impressão</button>
+                                </form>
+                            }
                             @if (order.Status == PrintShop.Models.OrderStatus.PendingPayment)
                             {
                                 <form action="/Order/ApprovePayment" method="post">

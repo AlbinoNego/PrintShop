@@ -137,28 +137,102 @@ main { flex: 1; padding: 2.5rem; max-width: 1100px; margin: 0 auto; width: 100%;
 }
 .hero h1 em { font-style: italic; color: var(--accent-2); }
 .hero p { color: var(--ink-soft); font-size: 1.1rem; line-height: 1.7; margin-bottom: 2rem; max-width: 400px; }
-.hero-visual { position: relative; height: 280px; }
-.float-card {
-    position: absolute;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: .9rem 1.2rem;
-    display: flex;
-    align-items: center;
-    gap: .75rem;
-    box-shadow: var(--shadow-md);
-    animation: float 3s ease-in-out infinite;
+.hero-visual { display: flex; justify-content: center; min-width: 0; }
+
+/* Animacao do pedido: enviar, imprimir e retirar, em um ciclo de 10s. */
+.flow { width: 100%; max-width: 420px; height: auto; }
+.fl-halo { fill: #f3efe8; }
+.fl-sheet { fill: #fff; stroke: var(--line); stroke-width: 2; }
+.fl-fold { fill: var(--line); }
+.fl-mark, .fl-accent, .fl-bar { fill: var(--accent-2); }
+.fl-line, .fl-track { fill: #d3d3ce; }
+.fl-top { fill: var(--ink-soft); }
+.fl-body { fill: var(--accent); }
+.fl-slot { fill: #000; opacity: .45; }
+.fl-led { fill: #3ccf7e; }
+.fl-done { fill: var(--success); }
+.fl-screen { fill: #f7f7f4; }
+.fl-bag { fill: var(--accent); }
+.fl-handle { fill: none; stroke: var(--ink-soft); stroke-width: 9; stroke-linecap: round; }
+.fl-waves path { fill: none; stroke: var(--accent-2); stroke-width: 5; stroke-linecap: round; }
+.fl-node { color: #b9b9b3; }
+.fl-node circle { fill: #fff; stroke: currentColor; stroke-width: 2.5; }
+.fl-node path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.fl-progress { fill: var(--accent-2); }
+.fl-icon { fill: none; stroke: #fff; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.fl-scene { opacity: 0; transform-box: view-box; transform-origin: 180px 140px; animation: 10s ease-in-out infinite; }
+.fl-upload { animation-name: fl-first; }
+.fl-printing { animation-name: fl-second; }
+.fl-ready { animation-name: fl-third; }
+.fl-file, .fl-out, .fl-check, .fl-bar, .fl-led { animation-duration: 10s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+.fl-file { animation-name: fl-file; }
+.fl-out { animation-name: fl-out; }
+.fl-check { animation-name: fl-check; transform-box: fill-box; transform-origin: center; }
+.fl-feed, .fl-drop, .fl-waves, .fl-progress, .fl-node { animation: 10s ease-in-out infinite; }
+.fl-feed { animation-name: fl-feed; }
+.fl-drop { animation-name: fl-drop; }
+.fl-waves { animation-name: fl-waves; }
+.fl-progress { animation-name: fl-progress; transform-box: fill-box; transform-origin: left; }
+.fl-node-1 { animation-name: fl-node1; }
+.fl-node-2 { animation-name: fl-node2; }
+.fl-node-3 { animation-name: fl-node3; }
+.fl-upload .fl-bar { animation-name: fl-load; transform-box: fill-box; transform-origin: left; }
+.fl-printing .fl-bar { animation-name: fl-work; transform-box: fill-box; transform-origin: left; }
+.fl-led { animation-name: fl-blink; }
+/* Cada cena entra crescendo e sai enquanto a proxima aparece. */
+@keyframes fl-first { 0% { opacity: 0; transform: scale(.94); } 5%, 29% { opacity: 1; transform: none; } 34%, 100% { opacity: 0; transform: scale(1.05); } }
+@keyframes fl-second { 0%, 30% { opacity: 0; transform: scale(.94); } 36%, 62% { opacity: 1; transform: none; } 67%, 100% { opacity: 0; transform: scale(1.05); } }
+@keyframes fl-third { 0%, 63% { opacity: 0; transform: scale(.94); } 69%, 95% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.05); } }
+/* O arquivo aparece na tela e depois sobe, a caminho da impressora. */
+@keyframes fl-file { 0% { transform: translateY(14px); opacity: 0; } 6%, 18% { transform: none; opacity: 1; } 31%, 100% { transform: translateY(-96px); opacity: 0; } }
+@keyframes fl-waves { 0%, 16% { opacity: 0; } 20% { opacity: 1; } 23% { opacity: .2; } 27%, 31% { opacity: 1; } 34%, 100% { opacity: 0; } }
+@keyframes fl-feed { 0%, 32% { transform: translateY(-44px); opacity: 0; } 40% { transform: none; opacity: 1; } 62%, 100% { transform: translateY(28px); opacity: 1; } }
+@keyframes fl-drop { 0%, 66% { transform: translateY(-60px); } 76%, 100% { transform: translateY(34px); } }
+@keyframes fl-progress { 0%, 18% { transform: scaleX(0); } 36%, 52% { transform: scaleX(.5); } 70%, 100% { transform: scaleX(1); } }
+@keyframes fl-node1 { 0%, 100% { color: var(--accent-2); } }
+@keyframes fl-node2 { 0%, 33% { color: #b9b9b3; } 36%, 100% { color: var(--accent-2); } }
+@keyframes fl-node3 { 0%, 68% { color: #b9b9b3; } 70%, 100% { color: var(--accent-2); } }
+@keyframes fl-load { 0%, 6% { transform: scaleX(0); } 28%, 100% { transform: scaleX(1); } }
+@keyframes fl-work { 0%, 35% { transform: scaleX(.1); } 62%, 100% { transform: scaleX(1); } }
+@keyframes fl-out { 0%, 36% { transform: translateY(-96px); } 43% { transform: translateY(-70px); } 46% { transform: translateY(-70px); } 52% { transform: translateY(-38px); } 55% { transform: translateY(-38px); } 62%, 100% { transform: translateY(0); } }
+@keyframes fl-check { 0%, 76% { transform: scale(0); } 82% { transform: scale(1.2); } 86%, 100% { transform: scale(1); } }
+@keyframes fl-blink { 40%, 48%, 56% { opacity: .25; } 44%, 52%, 60% { opacity: 1; } }
+/* Sem animacao: mostra so o pedido pronto. */
+@media (prefers-reduced-motion: reduce) {
+    .flow * { animation: none !important; }
+    .fl-ready { opacity: 1; }
+    .fl-drop { transform: translateY(34px); }
+    .fl-node { color: var(--accent-2); }
 }
-.float-card strong { display: block; font-size: .9rem; }
-.float-card small { color: var(--muted); font-size: .78rem; }
-.card-icon { font-size: 1.6rem; }
-.card-1 { top: 10px; left: 0; animation-delay: 0s; }
-.card-2 { top: 110px; left: 60px; animation-delay: .8s; }
-.card-3 { top: 200px; left: 20px; animation-delay: 1.4s; }
-@keyframes float {
-    0%, 100% { transform: translateY(0); }
-    50%       { transform: translateY(-8px); }
+
+.hero-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+/* Celular: visitante nao tem menu recolhivel; os links ficam visiveis, e na inicial viram botoes. */
+@media (max-width: 768px) {
+    .navbar-visitor .nav-links { display: flex; width: auto; flex-direction: row; gap: 1rem; border: 0; }
+    .navbar-visitor .nav-links a { width: auto; padding: 0; border: 0; font-size: .82rem; }
+    .navbar-visitor.navbar-home .nav-links { display: none; }
+    .hero-actions { flex-wrap: nowrap; gap: .5rem; }
+    .hero-actions a { flex: 1; text-align: center; padding-left: .5rem; padding-right: .5rem; white-space: nowrap; }
+}
+
+/* ── Loja, precos e o que imprimir ── */
+.home-info { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; padding-bottom: 2.5rem; }
+.home-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.5rem; }
+.home-box h2, .home-print h2 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 1.6rem; margin-bottom: 1rem; }
+.home-box p { margin-bottom: 1rem; }
+.home-box a { color: var(--ink); font-weight: 600; }
+.price-list div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid var(--line); }
+.price-list div:last-child { border-bottom: 0; }
+.price-list dd { font-weight: 600; white-space: nowrap; }
+.price-list small { font-weight: 400; color: var(--muted); font-size: .75rem; }
+.home-print { border-top: 1px solid var(--line); padding: 2.5rem 0; }
+.home-print ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; list-style: none; }
+.home-print li { display: flex; flex-direction: column; gap: .35rem; }
+.home-print svg { width: 48px; height: 48px; margin-bottom: .35rem; fill: none; stroke: var(--accent-2); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.home-print small { color: var(--ink-soft); font-size: .85rem; }
+@media (max-width: 768px) {
+    .home-info { grid-template-columns: 1fr; }
+    .home-print ul { grid-template-columns: 1fr 1fr; }
 }
 
 /* ── Steps ── */
@@ -895,7 +969,7 @@ footer { padding: 1.5rem 2.5rem; border-top: 1px solid var(--line); text-align: 
     main { padding: 1.25rem; }
     .hero { grid-template-columns: 1fr; gap: 2rem; }
     .hero h1 { font-size: 2.4rem; }
-    .hero-visual { display: none; }
+    .flow { max-width: 300px; }
     .steps-grid { grid-template-columns: 1fr 1fr; }
     .options-grid { grid-template-columns: 1fr; }
     .fields-row { grid-template-columns: 1fr; }
@@ -973,3 +1047,43 @@ footer { padding: 1.5rem 2.5rem; border-top: 1px solid var(--line); text-align: 
     .status-tracker .step-line { display: none; }
     .status-tracker .status-step { flex: 1; }
 }
+
+/* ── Novo pedido: opcoes + resumo ao vivo ── */
+.order-page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.5rem; align-items: start; }
+.order-page [hidden] { display: none !important; }
+.add-more { margin-top: .75rem; }
+.order-page .toggle-group { width: 100%; }
+.order-page .toggle-opt { flex: 1 1 8rem; }
+.order-page .toggle-opt span { width: 100%; text-align: center; padding: .8rem 1rem; }
+.order-page .select-input { width: 100%; }
+.order-summary {
+    position: sticky; top: 5.5rem; display: flex; flex-direction: column; gap: .9rem;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 1.5rem; box-shadow: var(--shadow);
+}
+.order-summary h2 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 1.4rem; }
+.order-summary dl { display: flex; flex-direction: column; gap: .45rem; font-size: .9rem; }
+.order-summary dl div { display: flex; justify-content: space-between; gap: 1rem; }
+.order-summary dt { color: var(--muted); }
+.summary-total { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--line); padding-top: .9rem; }
+.summary-total strong { font-size: 1.6rem; }
+@media (max-width: 860px) {
+    .order-page { grid-template-columns: minmax(0, 1fr); padding-bottom: 7rem; }
+    .order-summary {
+        position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 90;
+        flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap;
+        border-radius: 0; border-width: 1px 0 0; padding: .75rem 1rem; gap: .4rem .75rem;
+    }
+    .order-summary h2, .order-summary dl { display: none; }
+    .summary-total { flex-direction: column; border: 0; padding: 0; }
+    .summary-total span { font-size: .75rem; color: var(--muted); }
+    .summary-total strong { font-size: 1.3rem; }
+    .order-summary .btn-lg { padding: .8rem 1.2rem; font-size: .95rem; }
+    .order-summary .form-hint { flex-basis: 100%; font-size: .75rem; }
+}
+#removedFiles { display: none; }
+
+.printer-defaults { margin: 1.5rem 0; }
+.defaults-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin: 1rem 0; }
+.held-note { display: block; margin-top: .3rem; color: var(--accent-2); font-weight: 600; }
+
