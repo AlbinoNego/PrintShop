@@ -1,9 +1,12 @@
 @model PrintShop.Models.AdminSettings
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @{
     var br = new System.Globalization.CultureInfo("pt-BR");
     string Money(decimal value) => "R$ " + value.ToString("N2", br);
     var hasColor = ViewBag.HasColor as bool? ?? false;
-    // Dados publicos da loja.
+    // Endereco e mapa vem da configuracao local; sem ela, nao aparecem.
+    var address = Configuration["PrintShop:Store:Address"];
+    var mapsUrl = Configuration["PrintShop:Store:MapsUrl"];
     const string phone = "(69) 3221-0984";
     ViewData["Title"] = "Início";
     Layout = "~/Views/Shared/_Layout.cshtml";
@@ -92,7 +95,15 @@
 <section class="home-info">
     <div class="home-box">
         <h2>Papelaria Capital</h2>
+        @if (!string.IsNullOrWhiteSpace(address))
+        {
+            <address>@address</address>
+        }
         <p>Telefone: <a href="tel:+556932210984">@phone</a></p>
+        @if (!string.IsNullOrWhiteSpace(mapsUrl))
+        {
+            <a class="btn-ghost home-map" href="@mapsUrl" target="_blank" rel="noopener">Localização e horários</a>
+        }
     </div>
     <div class="home-box">
         <h2>Preços</h2>

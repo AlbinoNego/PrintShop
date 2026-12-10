@@ -7,6 +7,8 @@ using PrintShop.Services;
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration
     .AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false)
+    // Endereco e mapa da loja ficam so neste arquivo local, fora do Git.
+    .AddJsonFile("appsettings.Store.Local.json", optional: true, reloadOnChange: false)
     .AddEnvironmentVariables();
 
 builder.Logging.ClearProviders();

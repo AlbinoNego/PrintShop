@@ -220,7 +220,9 @@ main { flex: 1; padding: 2.5rem; max-width: 1100px; margin: 0 auto; width: 100%;
 .home-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.5rem; }
 .home-box h2, .home-print h2 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 1.6rem; margin-bottom: 1rem; }
 .home-box p { margin-bottom: 1rem; }
-.home-box a { color: var(--ink); font-weight: 600; }
+.home-box address { font-style: normal; line-height: 1.6; margin-bottom: .5rem; }
+.home-box .home-map { display: inline-block; }
+.home-box a:not(.home-map) { color: var(--ink); font-weight: 600; }
 .price-list div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid var(--line); }
 .price-list div:last-child { border-bottom: 0; }
 .price-list dd { font-weight: 600; white-space: nowrap; }

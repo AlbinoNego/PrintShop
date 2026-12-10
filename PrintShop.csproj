@@ -12,7 +12,7 @@
 		<Content Remove="PrintShop.Agent\**" />
 		<None Remove="PrintShop.Agent\**" />
 		<!-- Configuracao local e segredos nunca vao para o pacote publicado. -->
-		<Content Update="appsettings.json;appsettings.Local.json;appsettings.example.json;launchSettings.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+		<Content Update="appsettings.json;appsettings.Local.json;appsettings.example.json;launchSettings.json;appsettings.Store.Local.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
 		<PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="8.0.0" />
 		<!-- Pacote padrao: restaura em qualquer maquina e traz o e_sqlite3 nativo por plataforma. -->
 		<PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.0" />
